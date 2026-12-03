@@ -23,8 +23,34 @@ export interface Command {
 export class CommandRegistry {
   private commands = new Map<string, Command>();
 
-  register(command: Command): void {
+  /**
+   * Register (or replace) a command. Returns a disposer that removes it and
+   * restores the command it replaced, so plugins can clean up after
+   * themselves by returning it from `setup()`.
+   */
+  register(command: Command): () => void {
+    if (!command || typeof command.id !== 'string' || command.id === '') {
+      throw new TypeError('Ezygrid: a command requires a non-empty "id".');
+    }
+    if (typeof command.execute !== 'function') {
+      throw new TypeError(`Ezygrid: command "${command.id}" requires an execute() function.`);
+    }
+    const previous = this.commands.get(command.id);
     this.commands.set(command.id, command);
+    return () => {
+      if (this.commands.get(command.id) !== command) return;
+      if (previous) this.commands.set(command.id, previous);
+      else this.commands.delete(command.id);
+    };
+  }
+
+  /** Remove a command. Returns false when no command has that id. */
+  unregister(id: string): boolean {
+    return this.commands.delete(id);
+  }
+
+  has(id: string): boolean {
+    return this.commands.has(id);
   }
 
   get(id: string): Command | undefined {
@@ -43,18 +69,18 @@ export class CommandRegistry {
     return true;
   }
 
-  /** Match a keyboard event against registered shortcuts ("Mod+C" style). */
+  /** Match a keyboard event against registered shortcuts ("Mod+Shift+K", "Alt+K" style). */
   matchShortcut(event: KeyboardEvent): Command | undefined {
     const mod = event.ctrlKey || event.metaKey;
     for (const command of this.commands.values()) {
       if (!command.shortcut) continue;
-      const parts = command.shortcut.split('+').map((p) => p.trim());
-      const needsMod = parts.some((p) => p.toLowerCase() === 'mod');
-      const needsShift = parts.some((p) => p.toLowerCase() === 'shift');
+      const parts = command.shortcut.split('+').map((p) => p.trim().toLowerCase());
       const key = parts[parts.length - 1]!;
-      if (needsMod !== mod) continue;
-      if (needsShift !== event.shiftKey) continue;
-      if (key.toLowerCase() === event.key.toLowerCase()) return command;
+      const modifiers = parts.slice(0, -1);
+      if (modifiers.includes('mod') !== mod) continue;
+      if (modifiers.includes('shift') !== event.shiftKey) continue;
+      if (modifiers.includes('alt') !== event.altKey) continue;
+      if (key === event.key.toLowerCase()) return command;
     }
     return undefined;
   }

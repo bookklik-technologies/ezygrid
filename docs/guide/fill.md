@@ -5,7 +5,7 @@ The fill service powers the **Alt+drag** fill handle and the **Ctrl+D** fill-dow
 ## API
 
 ```ts
-import { FillService } from '@ezygrid/core';
+import { FillService } from '@bookklik/ezygrid';
 
 const fill = new FillService();
 

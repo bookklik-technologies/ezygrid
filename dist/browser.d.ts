@@ -251,6 +251,7 @@ export interface EvalContext {
 	currentRow?: number;
 	currentColumn?: number;
 }
+export type FunctionImpl = (args: RuntimeValue[], ctx: EvalContext, nodes: AstNode[]) => RuntimeValue;
 /** Resolves defined names (ranges/constants) for the workbook (§26). */
 export type NamesResolver = (name: string) => RuntimeValue;
 /** Resolves structured table references: TableName, TableName[Column], Table[@Column] (§25). */
@@ -345,6 +346,23 @@ declare class DependencyGraph {
 	clear(): void;
 	cachedValue(sheet: string, row: number, column: number): RuntimeValue;
 	get formulaCount(): number;
+}
+export interface FunctionMeta {
+	name: string;
+	category: string;
+	description?: string;
+	signature?: string;
+	volatile?: boolean;
+}
+/** Definition accepted by {@link formulaRegistry.register}. */
+export interface FunctionDefinition {
+	/** Function name as typed in formulas; case-insensitive (`MYFUNC`, `ACME.TAX`). */
+	name: string;
+	evaluate: FunctionImpl;
+	category?: string;
+	description?: string;
+	signature?: string;
+	volatile?: boolean;
 }
 export interface MergeRect extends Rect {
 	id: string;
@@ -641,11 +659,19 @@ export interface Command {
 }
 declare class CommandRegistry {
 	private commands;
-	register(command: Command): void;
+	/**
+	 * Register (or replace) a command. Returns a disposer that removes it and
+	 * restores the command it replaced, so plugins can clean up after
+	 * themselves by returning it from `setup()`.
+	 */
+	register(command: Command): () => void;
+	/** Remove a command. Returns false when no command has that id. */
+	unregister(id: string): boolean;
+	has(id: string): boolean;
 	get(id: string): Command | undefined;
 	all(): Command[];
 	execute(id: string, ctx: CommandContext): boolean;
-	/** Match a keyboard event against registered shortcuts ("Mod+C" style). */
+	/** Match a keyboard event against registered shortcuts ("Mod+Shift+K", "Alt+K" style). */
 	matchShortcut(event: KeyboardEvent): Command | undefined;
 }
 export interface EditSession {
@@ -874,6 +900,11 @@ declare class GridRenderer {
 	private batchHistory;
 	private clearSelectedContents;
 	private commandContext;
+	/**
+	 * Run a registered command against the active sheet and selection.
+	 * Returns false when the command is unknown or currently disabled.
+	 */
+	executeCommand(id: string): boolean;
 	private registerDefaultCommands;
 	private registerStyleCommands;
 	private isTextControl;
@@ -959,29 +990,56 @@ export interface PluginContext {
 	/** The renderer that triggered setup, when run from the grid. */
 	renderer?: GridRenderer;
 }
+/** Cleanup returned from {@link EzygridPlugin.setup}. */
+export type PluginDisposer = () => void;
 export interface EzygridPlugin {
+	/** Unique plugin name. Registering two plugins with one name throws. */
 	name: string;
 	version: string;
-	setup(ctx: PluginContext): void | (() => void);
+	/**
+	 * Names of plugins that must be set up before this one. Missing or
+	 * circular dependencies throw when the plugin is registered or run.
+	 */
+	dependencies?: readonly string[];
+	setup(ctx: PluginContext): void | PluginDisposer;
 }
 declare class PluginManager {
 	private plugins;
-	constructor(plugins?: EzygridPlugin[]);
+	private attachments;
+	constructor(plugins?: readonly EzygridPlugin[]);
+	/** Registered plugin names, in setup order. */
 	get names(): string[];
+	has(name: string): boolean;
+	get(name: string): EzygridPlugin | undefined;
+	/** Registered plugins, in setup order. */
+	list(): EzygridPlugin[];
+	private register;
 	/**
-	 * Run all plugin setups and return a disposer owning THIS attachment.
-	 * Renderer replacement on the same workbook no longer accumulates
-	 * disposers: each attachment disposes exactly what it created (F17).
+	 * Register a plugin at runtime. It is set up immediately against every
+	 * live attachment (mounted renderer). Returns a function that removes it.
+	 */
+	use(plugin: EzygridPlugin): () => void;
+	/**
+	 * Dispose a plugin in every live attachment and unregister it. Throws
+	 * when another registered plugin depends on it. Returns false when no
+	 * plugin has that name.
+	 */
+	remove(name: string): boolean;
+	private setupOne;
+	private runAll;
+	/**
+	 * Run all plugin setups once and return a disposer for that run. Prefer
+	 * {@link attach}, which also lets runtime-added plugins join the run.
 	 * If a plugin fails mid-run, already-set-up plugins are disposed first.
 	 */
 	run(context: PluginContext): () => void;
-	/** Dispose every live attachment (workbook-lifetime teardown, F17). */
-	private attachments;
 	/**
-	 * Register an attachment so workbook teardown can dispose all of them.
-	 * Returns the attachment's own disposer.
+	 * Run plugins for one renderer attachment and track it so workbook
+	 * teardown and runtime {@link use}/{@link remove} reach it. Returns the
+	 * attachment's own disposer (F17).
 	 */
 	attach(context: PluginContext): () => void;
+	/** Dispose every live attachment (workbook-lifetime teardown, F17). */
 	destroy(): void;
 }
 export interface WorksheetConfig {
@@ -1377,6 +1435,20 @@ export interface EzygridOptions extends WorkbookOptions {
 	renderer?: GridRendererOptions;
 }
 declare class Ezygrid$1 {
+	/** Library version. */
+	static readonly version: string;
+	/**
+	 * Page-wide formula function registry, also reachable from the script-tag
+	 * global: `Ezygrid.formulas.register({ name: 'DOUBLE', evaluate: ([n]) => Number(n) * 2 })`.
+	 */
+	static readonly formulas: {
+		register(def: FunctionDefinition): () => void;
+		unregister(name: string): void;
+		has(name: string): boolean;
+		get(name: string): FunctionMeta | undefined;
+		all(): FunctionMeta[];
+		suggest(prefix: string, limit?: number): FunctionMeta[];
+	};
 	readonly target: HTMLElement;
 	readonly workbook: Workbook;
 	readonly renderer: GridRenderer;
@@ -1386,6 +1458,19 @@ declare class Ezygrid$1 {
 	static getInstance(target: string | HTMLElement): Ezygrid$1 | undefined;
 	/** Mount marked hosts, including root itself. Existing instances retain their data. */
 	static initAll(root?: Document | Element | DocumentFragment): Ezygrid$1[];
+	/** Names of the plugins registered on this editor, in setup order. */
+	get plugins(): string[];
+	/**
+	 * Register a plugin after mount. It is set up immediately; the returned
+	 * function disposes and unregisters it. Throws if a plugin with the same
+	 * name is registered or a declared dependency is missing.
+	 */
+	use(plugin: EzygridPlugin): () => void;
+	/** Dispose and unregister a plugin by name. Returns false when it is not registered. */
+	removePlugin(name: string): boolean;
+	/** True once {@link destroy} has run. */
+	get isDestroyed(): boolean;
+	private assertLive;
 	/** Dispose before removing an ordinary div from the page. Safe to call twice. */
 	destroy(): void;
 }

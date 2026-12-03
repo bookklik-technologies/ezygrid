@@ -1,6 +1,6 @@
 {
   "name": "@bookklik/ezygrid",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Framework-agnostic JavaScript/TypeScript spreadsheet and data-grid library.",
   "keywords": [
     "spreadsheet",
@@ -23,11 +23,23 @@
   "unpkg": "./dist/ezygrid.umd.js",
   "jsdelivr": "./dist/ezygrid.umd.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "./dist/ezygrid.umd.js",
+    "./dist/auto.js",
+    "./dist/auto.cjs",
+    "./dist/browser/**",
+    "*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/ezygrid.esm.js",
       "require": "./dist/ezygrid.cjs"
+    },
+    "./auto": {
+      "types": "./dist/auto.d.ts",
+      "import": "./dist/auto.js",
+      "require": "./dist/auto.cjs"
     },
     "./browser": {
       "types": "./dist/browser.d.ts",
@@ -40,6 +52,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "repository": {
@@ -55,6 +68,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "build": "pnpm -r --filter \"./packages/**\" run build && node scripts/build-dist.mjs",
     "test": "vitest run",
     "typecheck": "tsc --build",
@@ -62,7 +76,8 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "prepublishOnly": "npm test && npm run build"
+    "check:pack": "node scripts/check-pack.mjs",
+    "prepublishOnly": "npm test && npm run build && node scripts/check-pack.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

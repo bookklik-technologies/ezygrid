@@ -9,7 +9,7 @@ Copy/cut/paste events are intercepted on the grid. External exchange uses `text/
 ## API
 
 ```ts
-import { ClipboardService } from '@ezygrid/core';
+import { ClipboardService } from '@bookklik/ezygrid';
 
 const clipboard = new ClipboardService();
 
@@ -33,7 +33,7 @@ const range = ClipboardService.fromTSV('x\ty\n1\t2');
 Pasting translates relative references by the paste delta; `$`-anchored parts stay fixed:
 
 ```ts
-import { translateFormula } from '@ezygrid/core';
+import { translateFormula } from '@bookklik/ezygrid';
 
 translateFormula('=SUM(A1:A5)', 2, 1); // pasted 2 rows down, 1 col right → =SUM(B3:B7)
 ```

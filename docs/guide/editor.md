@@ -11,7 +11,7 @@ Give the host a height and initialize the editor. Shell styles load automaticall
 ```
 
 ```ts
-import { Ezygrid } from '@ezygrid/core';
+import { Ezygrid } from '@bookklik/ezygrid';
 
 const editor = new Ezygrid({
   target: '#app',

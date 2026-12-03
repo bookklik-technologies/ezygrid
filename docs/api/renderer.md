@@ -3,7 +3,7 @@
 `GridRenderer` draws a workbook into a container and owns selection, editing, commands and view options.
 
 ```ts
-import { GridRenderer } from '@ezygrid/core';
+import { GridRenderer } from '@bookklik/ezygrid';
 
 const renderer = new GridRenderer(container, workbook, {
   formulaBar: true,
@@ -36,6 +36,7 @@ interface GridRendererOptions {
 readonly selection: SelectionService;
 readonly editing: EditService;
 readonly commands: CommandRegistry;
+executeCommand(id: string): boolean; // run against the active sheet + selection
 
 render(): void;    // full pass
 refresh(): void;   // repaint without clearing caches

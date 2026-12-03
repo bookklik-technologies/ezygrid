@@ -38,7 +38,7 @@ sheet.charts.remove(chart.id);
 ## Reading chart data
 
 ```ts
-import { readChartData } from '@ezygrid/core';
+import { readChartData } from '@bookklik/ezygrid';
 
 const data = readChartData(sheet, spec);
 // { categories: string[]; series: { name: string; values: (number | null)[] }[] }

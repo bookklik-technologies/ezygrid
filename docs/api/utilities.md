@@ -1,6 +1,6 @@
 # Utilities
 
-Standalone services and helpers exported from `@ezygrid/core` (and small dedicated packages).
+Standalone services and helpers exported from `@bookklik/ezygrid` (the workspace sources live in `@ezygrid/core` and small dedicated packages).
 
 ## Clipboard
 
@@ -141,7 +141,7 @@ class EditService {
 function parseEditorValue(text: string): unknown;
 ```
 
-## CSV (`@ezygrid/csv`)
+## CSV {#csv-ezygrid-csv}
 
 ```ts
 detectDelimiter(text: string): string;
@@ -219,18 +219,54 @@ function buildPrintHtml(workbook: Workbook, sheetName: string, options?: PrintOp
 
 ## Plugins
 
+See the [plugin guide](/guide/plugins) for authoring patterns.
+
 ```ts
 interface PluginContext { workbook: Workbook; worksheet: Worksheet; commands?: CommandRegistry; renderer?: GridRenderer }
-interface EzygridPlugin { name: string; version: string; setup(ctx: PluginContext): void | (() => void) }
+type PluginDisposer = () => void;
+interface EzygridPlugin {
+  name: string;                         // unique per workbook
+  version: string;
+  dependencies?: readonly string[];     // plugin names that must set up first
+  setup(ctx: PluginContext): void | PluginDisposer;
+}
 
-function definePlugin(plugin: EzygridPlugin): EzygridPlugin;
+function definePlugin<T extends EzygridPlugin>(plugin: T): T;
 
 class PluginManager {
-  constructor(plugins: EzygridPlugin[]);
-  get names(): string[];
+  constructor(plugins?: readonly EzygridPlugin[]);  // throws on duplicate names, missing or circular dependencies
+  get names(): string[];                 // setup order
+  has(name: string): boolean;
+  get(name: string): EzygridPlugin | undefined;
+  list(): EzygridPlugin[];
+  use(plugin: EzygridPlugin): () => void; // register at runtime; joins live attachments
+  remove(name: string): boolean;          // throws while another plugin depends on it
   run(context: PluginContext): () => void;
   attach(context: PluginContext): () => void;
   destroy(): void;
+}
+```
+
+## Commands
+
+```ts
+interface Command {
+  id: string;
+  title: string;
+  shortcut?: string;                    // "Mod+K", "Mod+Shift+K", "Alt+K"
+  isEnabled?(ctx: CommandContext): boolean;
+  isSelected?(ctx: CommandContext): boolean;
+  execute(ctx: CommandContext): void;
+}
+
+class CommandRegistry {
+  register(command: Command): () => void; // disposer restores the command it replaced
+  unregister(id: string): boolean;
+  has(id: string): boolean;
+  get(id: string): Command | undefined;
+  all(): Command[];
+  execute(id: string, ctx: CommandContext): boolean;
+  matchShortcut(event: KeyboardEvent): Command | undefined;
 }
 ```
 

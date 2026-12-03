@@ -5,7 +5,7 @@ Rows and columns are **zero-based** everywhere in the API. Use A1 helpers from `
 ## Reading and writing
 
 ```ts
-import { toA1, fromA1 } from '@ezygrid/model';
+import { toA1, fromA1 } from '@bookklik/ezygrid';
 
 const sheet = editor.workbook.activeWorksheet;
 
@@ -77,7 +77,7 @@ sheet.cells.usedRange;                     // Rect | undefined
 ## Coordinate helpers
 
 ```ts
-import { toA1, fromA1, indexToColumn, columnToIndex, parseRange, rectToRange } from '@ezygrid/model';
+import { toA1, fromA1, indexToColumn, columnToIndex, parseRange, rectToRange } from '@bookklik/ezygrid';
 
 toA1(0, 0);                 // "A1"
 fromA1('C2');               // { row: 1, column: 2 }

@@ -1,5 +1,8 @@
 import { createGrid, type Workbook, type WorkbookOptions } from './workbook.js';
 import { GridRenderer, type GridRendererOptions } from './renderer.js';
+import { formulaRegistry } from '@ezygrid/formula';
+import type { EzygridPlugin } from './plugins.js';
+import { VERSION } from './version.js';
 
 export interface EzygridOptions extends WorkbookOptions {
   /** An existing HTML element, or a selector resolved in the current document. */
@@ -40,6 +43,14 @@ function resolveTarget(target: string | HTMLElement): HTMLElement {
 
 /** A mounted spreadsheet, owning one workbook and its renderer. */
 export class Ezygrid {
+  /** Library version. */
+  static readonly version: string = VERSION;
+  /**
+   * Page-wide formula function registry, also reachable from the script-tag
+   * global: `Ezygrid.formulas.register({ name: 'DOUBLE', evaluate: ([n]) => Number(n) * 2 })`.
+   */
+  static readonly formulas = formulaRegistry;
+
   readonly target: HTMLElement;
   readonly workbook: Workbook;
   readonly renderer: GridRenderer;
@@ -82,6 +93,36 @@ export class Ezygrid {
         mode: target.getAttribute('data-ezg-mode') === 'grid' ? 'grid' : 'editor',
       } });
     });
+  }
+
+  /** Names of the plugins registered on this editor, in setup order. */
+  get plugins(): string[] {
+    return this.workbook.pluginManager.names;
+  }
+
+  /**
+   * Register a plugin after mount. It is set up immediately; the returned
+   * function disposes and unregisters it. Throws if a plugin with the same
+   * name is registered or a declared dependency is missing.
+   */
+  use(plugin: EzygridPlugin): () => void {
+    this.assertLive();
+    return this.workbook.pluginManager.use(plugin);
+  }
+
+  /** Dispose and unregister a plugin by name. Returns false when it is not registered. */
+  removePlugin(name: string): boolean {
+    this.assertLive();
+    return this.workbook.pluginManager.remove(name);
+  }
+
+  /** True once {@link destroy} has run. */
+  get isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
+  private assertLive(): void {
+    if (this.destroyed) throw new Error('Ezygrid: this editor has been destroyed.');
   }
 
   /** Dispose before removing an ordinary div from the page. Safe to call twice. */

@@ -5,7 +5,7 @@
 ## Usage
 
 ```ts
-import { buildPrintHtml } from '@ezygrid/core';
+import { buildPrintHtml } from '@bookklik/ezygrid';
 
 const html = buildPrintHtml(editor.workbook, 'Sales', {
   orientation: 'landscape',

@@ -1366,6 +1366,14 @@ export class GridRenderer {
     return { workbook: this.workbook, worksheet: this.worksheet, selection: this.selection };
   }
 
+  /**
+   * Run a registered command against the active sheet and selection.
+   * Returns false when the command is unknown or currently disabled.
+   */
+  executeCommand(id: string): boolean {
+    return this.commands.execute(id, this.commandContext());
+  }
+
   private registerDefaultCommands(): void {
     for (const command of createDefaultCommands({
       copy: () => this.copySelection(false),

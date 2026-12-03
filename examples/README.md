@@ -5,6 +5,7 @@ fresh clone. Rebuild it any time, then open any example directly or serve
 the repository (with WAMP: `http://localhost/ezygrid/examples/`).
 
 ```sh
+pnpm dev     # http://localhost:5173/examples/ — rebuilds dist/browser/ on source changes and live-reloads
 pnpm build   # regenerates dist/ and packages/core/dist/browser/
 ```
 

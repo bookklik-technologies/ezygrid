@@ -1,9 +1,28 @@
+/** Zero-based column index to spreadsheet letters: 0 -> A, 25 -> Z, 26 -> AA. */
+export declare function indexToColumn(index: number): string;
+/** Spreadsheet letters to zero-based column index: A -> 0, Z -> 25, AA -> 26. */
+export declare function columnToIndex(letters: string): number;
+/** Zero-based (row, column) to A1 address, e.g. (0, 0) -> "A1". */
+export declare function toA1(row: number, column: number): string;
+/** A1 address to zero-based { row, column }, e.g. "A1" -> { row: 0, column: 0 }. Accepts $-prefixed parts. */
+export declare function fromA1(address: string): {
+	row: number;
+	column: number;
+};
 export interface Rect {
 	top: number;
 	left: number;
 	bottom: number;
 	right: number;
 }
+/** Parse "A1", "A1:B3" or "Sheet1!A1:B3" into a zero-based rect. */
+export declare function parseRange(range: string): Rect & {
+	sheet?: string;
+};
+/** Zero-based rect to canonical "A1:B3" (single cell if degenerate). */
+export declare function rectToRange(rect: Rect): string;
+export declare function rectContains(rect: Rect, row: number, column: number): boolean;
+export declare function rectsIntersect(a: Rect, b: Rect): boolean;
 /** Compact per-cell record. Only allocated for used cells. */
 export interface CellRecord {
 	raw?: unknown;
@@ -65,6 +84,13 @@ export interface Operation<T = unknown> {
 	payload: T;
 	timestamp: number;
 }
+export type OperationType = "cell.set" | "cells.set" | "cells.replace" | "meta.set" | "merges.set" | "rows.insert" | "rows.delete" | "rows.move" | "rows.resize" | "columns.insert" | "columns.delete" | "columns.move" | "columns.resize" | "worksheet.add" | "worksheet.remove" | "worksheet.rename"
+/**
+ * Renderer repaint marker for mutations that carry no history record
+ * (visibility, grouping, frozen panes, filters, charts/media/pivots).
+ * Emitted without an inverse so it never enters undo history (F08).
+ */
+ | "view.update";
 /**
  * History service: undo/redo over inverse-producing operations.
  *
@@ -169,10 +195,22 @@ export interface ColumnShift {
 }
 export type RefTransform = RowShift | ColumnShift;
 export type FormulaErrorValue = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#SPILL!" | "#CALC!" | "#CIRCULAR!";
-declare class FormulaError extends Error {
+export declare class FormulaError extends Error {
 	readonly value: FormulaErrorValue;
 	constructor(value: FormulaErrorValue, message?: string);
 }
+export declare const ERR: {
+	NULL: () => FormulaError;
+	DIV0: () => FormulaError;
+	VALUE: () => FormulaError;
+	REF: () => FormulaError;
+	NAME: () => FormulaError;
+	NUM: () => FormulaError;
+	NA: () => FormulaError;
+	SPILL: () => FormulaError;
+	CALC: () => FormulaError;
+	CIRCULAR: () => FormulaError;
+};
 export type AstNode = {
 	kind: "number";
 	value: number;
@@ -233,6 +271,12 @@ export interface MatrixValue {
 	columns: number;
 	values: RuntimeValue[][];
 }
+export declare function matrix(values: RuntimeValue[][]): MatrixValue;
+export declare function isMatrix(v: unknown): v is MatrixValue;
+/** Flatten a value into a list of scalars (matrices are traversed row-major). */
+export declare function flatten(v: RuntimeValue): RuntimeValue[];
+/** Coerce a scalar; matrices must be single-element to be usable as scalars. */
+export declare function scalarOf(v: RuntimeValue): RuntimeValue;
 export type RuntimeValue = number | string | boolean | FormulaError | null | MatrixValue;
 export interface EvalContext {
 	/** Get a raw cell value by coordinates on the given sheet (default = current). */
@@ -251,6 +295,9 @@ export interface EvalContext {
 	currentRow?: number;
 	currentColumn?: number;
 }
+export type FunctionImpl = (args: RuntimeValue[], ctx: EvalContext, nodes: AstNode[]) => RuntimeValue;
+/** Aggregate helper: flatten args (including matrices), taking numeric values only, skipping blanks. */
+export declare function numbersOf(args: RuntimeValue[]): number[];
 /** Resolves defined names (ranges/constants) for the workbook (§26). */
 export type NamesResolver = (name: string) => RuntimeValue;
 /** Resolves structured table references: TableName, TableName[Column], Table[@Column] (§25). */
@@ -346,6 +393,49 @@ declare class DependencyGraph {
 	cachedValue(sheet: string, row: number, column: number): RuntimeValue;
 	get formulaCount(): number;
 }
+export interface FunctionMeta {
+	name: string;
+	category: string;
+	description?: string;
+	signature?: string;
+	volatile?: boolean;
+}
+/** Category map for the built-in library (drives suggestions). */
+export declare const FUNCTION_CATEGORIES: Record<string, string>;
+/** Definition accepted by {@link formulaRegistry.register}. */
+export interface FunctionDefinition {
+	/** Function name as typed in formulas; case-insensitive (`MYFUNC`, `ACME.TAX`). */
+	name: string;
+	evaluate: FunctionImpl;
+	category?: string;
+	description?: string;
+	signature?: string;
+	volatile?: boolean;
+}
+/**
+ * Public formula registry (§14.7): custom function registration plus the
+ * suggestion API used by the formula bar autocomplete. Registration is
+ * global to the page: every workbook evaluates against the same registry.
+ */
+export declare const formulaRegistry: {
+	/**
+	 * Register a custom function (or override a built-in). Returns a function
+	 * that unregisters it. Formulas already in a workbook pick the function up
+	 * on their next recalculation.
+	 */
+	register(def: FunctionDefinition): () => void;
+	/**
+	 * Remove a custom function. A built-in it overrode is restored; built-ins
+	 * that were never overridden are removed.
+	 */
+	unregister(name: string): void;
+	/** True when a function (built-in or custom) with this name is registered. */
+	has(name: string): boolean;
+	get(name: string): FunctionMeta | undefined;
+	all(): FunctionMeta[];
+	/** Autocomplete suggestions for a partial function name (§14.7). */
+	suggest(prefix: string, limit?: number): FunctionMeta[];
+};
 export interface MergeRect extends Rect {
 	id: string;
 }
@@ -616,6 +706,21 @@ export interface ParseCsvOptions {
 	/** Parse numeric-looking fields into numbers (default: true). */
 	numbers?: boolean;
 }
+export interface CsvParseResult {
+	headers?: string[];
+	rows: unknown[][];
+}
+/**
+ * Detect the most likely delimiter (F23): a quote-aware scan counts
+ * separators only OUTSIDE quoted fields and correctly traverses quoted
+ * multiline fields instead of assuming a single physical line.
+ */
+export declare function detectDelimiter(text: string): string;
+/**
+ * RFC 4180 CSV parser (§35.1): quoted fields, escaped quotes, embedded
+ * newlines, BOM stripping, delimiter detection and numeric coercion.
+ */
+export declare function parseCsv(input: string, options?: ParseCsvOptions): CsvParseResult;
 export interface StringifyCsvOptions {
 	delimiter?: string;
 	/**
@@ -625,6 +730,8 @@ export interface StringifyCsvOptions {
 	 */
 	escapeFormulas?: boolean;
 }
+/** Serialize rows to CSV with RFC 4180 quoting. */
+export declare function stringifyCsv(rows: unknown[][], options?: StringifyCsvOptions): string;
 export interface ToCsvOptions extends StringifyCsvOptions {
 	range?: string;
 }
@@ -704,11 +811,19 @@ export interface Command {
  */
 export declare class CommandRegistry {
 	private commands;
-	register(command: Command): void;
+	/**
+	 * Register (or replace) a command. Returns a disposer that removes it and
+	 * restores the command it replaced, so plugins can clean up after
+	 * themselves by returning it from `setup()`.
+	 */
+	register(command: Command): () => void;
+	/** Remove a command. Returns false when no command has that id. */
+	unregister(id: string): boolean;
+	has(id: string): boolean;
 	get(id: string): Command | undefined;
 	all(): Command[];
 	execute(id: string, ctx: CommandContext): boolean;
-	/** Match a keyboard event against registered shortcuts ("Mod+C" style). */
+	/** Match a keyboard event against registered shortcuts ("Mod+Shift+K", "Alt+K" style). */
 	matchShortcut(event: KeyboardEvent): Command | undefined;
 }
 /** Phase 2 default command set; extensions may register more. */
@@ -959,6 +1074,11 @@ export declare class GridRenderer {
 	private batchHistory;
 	private clearSelectedContents;
 	private commandContext;
+	/**
+	 * Run a registered command against the active sheet and selection.
+	 * Returns false when the command is unknown or currently disabled.
+	 */
+	executeCommand(id: string): boolean;
 	private registerDefaultCommands;
 	private registerStyleCommands;
 	private isTextControl;
@@ -1048,31 +1168,63 @@ export interface PluginContext {
 	/** The renderer that triggered setup, when run from the grid. */
 	renderer?: GridRenderer;
 }
+/** Cleanup returned from {@link EzygridPlugin.setup}. */
+export type PluginDisposer = () => void;
 export interface EzygridPlugin {
+	/** Unique plugin name. Registering two plugins with one name throws. */
 	name: string;
 	version: string;
-	setup(ctx: PluginContext): void | (() => void);
+	/**
+	 * Names of plugins that must be set up before this one. Missing or
+	 * circular dependencies throw when the plugin is registered or run.
+	 */
+	dependencies?: readonly string[];
+	setup(ctx: PluginContext): void | PluginDisposer;
 }
 /** Identity helper giving plugin authors a typed authoring surface (§44). */
-export declare function definePlugin(plugin: EzygridPlugin): EzygridPlugin;
+export declare function definePlugin<T extends EzygridPlugin>(plugin: T): T;
+/**
+ * Owns a workbook's plugins. Each renderer attachment runs every plugin's
+ * setup once; plugins added later with {@link use} join live attachments
+ * immediately, and {@link remove} disposes them everywhere.
+ */
 export declare class PluginManager {
 	private plugins;
-	constructor(plugins?: EzygridPlugin[]);
+	private attachments;
+	constructor(plugins?: readonly EzygridPlugin[]);
+	/** Registered plugin names, in setup order. */
 	get names(): string[];
+	has(name: string): boolean;
+	get(name: string): EzygridPlugin | undefined;
+	/** Registered plugins, in setup order. */
+	list(): EzygridPlugin[];
+	private register;
 	/**
-	 * Run all plugin setups and return a disposer owning THIS attachment.
-	 * Renderer replacement on the same workbook no longer accumulates
-	 * disposers: each attachment disposes exactly what it created (F17).
+	 * Register a plugin at runtime. It is set up immediately against every
+	 * live attachment (mounted renderer). Returns a function that removes it.
+	 */
+	use(plugin: EzygridPlugin): () => void;
+	/**
+	 * Dispose a plugin in every live attachment and unregister it. Throws
+	 * when another registered plugin depends on it. Returns false when no
+	 * plugin has that name.
+	 */
+	remove(name: string): boolean;
+	private setupOne;
+	private runAll;
+	/**
+	 * Run all plugin setups once and return a disposer for that run. Prefer
+	 * {@link attach}, which also lets runtime-added plugins join the run.
 	 * If a plugin fails mid-run, already-set-up plugins are disposed first.
 	 */
 	run(context: PluginContext): () => void;
-	/** Dispose every live attachment (workbook-lifetime teardown, F17). */
-	private attachments;
 	/**
-	 * Register an attachment so workbook teardown can dispose all of them.
-	 * Returns the attachment's own disposer.
+	 * Run plugins for one renderer attachment and track it so workbook
+	 * teardown and runtime {@link use}/{@link remove} reach it. Returns the
+	 * attachment's own disposer (F17).
 	 */
 	attach(context: PluginContext): () => void;
+	/** Dispose every live attachment (workbook-lifetime teardown, F17). */
 	destroy(): void;
 }
 export interface CellInput {
@@ -1700,6 +1852,20 @@ export interface EzygridOptions extends WorkbookOptions {
 }
 /** A mounted spreadsheet, owning one workbook and its renderer. */
 declare class Ezygrid$1 {
+	/** Library version. */
+	static readonly version: string;
+	/**
+	 * Page-wide formula function registry, also reachable from the script-tag
+	 * global: `Ezygrid.formulas.register({ name: 'DOUBLE', evaluate: ([n]) => Number(n) * 2 })`.
+	 */
+	static readonly formulas: {
+		register(def: FunctionDefinition): () => void;
+		unregister(name: string): void;
+		has(name: string): boolean;
+		get(name: string): FunctionMeta | undefined;
+		all(): FunctionMeta[];
+		suggest(prefix: string, limit?: number): FunctionMeta[];
+	};
 	readonly target: HTMLElement;
 	readonly workbook: Workbook;
 	readonly renderer: GridRenderer;
@@ -1709,9 +1875,32 @@ declare class Ezygrid$1 {
 	static getInstance(target: string | HTMLElement): Ezygrid$1 | undefined;
 	/** Mount marked hosts, including root itself. Existing instances retain their data. */
 	static initAll(root?: Document | Element | DocumentFragment): Ezygrid$1[];
+	/** Names of the plugins registered on this editor, in setup order. */
+	get plugins(): string[];
+	/**
+	 * Register a plugin after mount. It is set up immediately; the returned
+	 * function disposes and unregisters it. Throws if a plugin with the same
+	 * name is registered or a declared dependency is missing.
+	 */
+	use(plugin: EzygridPlugin): () => void;
+	/** Dispose and unregister a plugin by name. Returns false when it is not registered. */
+	removePlugin(name: string): boolean;
+	/** True once {@link destroy} has run. */
+	get isDestroyed(): boolean;
+	private assertLive;
 	/** Dispose before removing an ordinary div from the page. Safe to call twice. */
 	destroy(): void;
 }
+/** Library version; `scripts/check-pack.mjs` verifies it matches the root package.json. */
+export declare const VERSION = "0.1.7";
+/** Export a workbook to XLSX (Open XML, §35.3). */
+export declare function workbookToXlsx(workbook: Workbook): Uint8Array;
+/**
+ * Import an XLSX package (§35.2): multiple sheets, raw values, formulas,
+ * shared strings, merges and custom number formats. Deflated packages
+ * decompress via DecompressionStream.
+ */
+export declare function workbookFromXlsx(bytes: Uint8Array): Promise<Workbook>;
 
 export {
 	Ezygrid$1 as Ezygrid,

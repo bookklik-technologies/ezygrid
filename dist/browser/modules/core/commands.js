@@ -9,8 +9,35 @@ exports.createDefaultCommands = createDefaultCommands;
  */
 class CommandRegistry {
     commands = new Map();
+    /**
+     * Register (or replace) a command. Returns a disposer that removes it and
+     * restores the command it replaced, so plugins can clean up after
+     * themselves by returning it from `setup()`.
+     */
     register(command) {
+        if (!command || typeof command.id !== 'string' || command.id === '') {
+            throw new TypeError('Ezygrid: a command requires a non-empty "id".');
+        }
+        if (typeof command.execute !== 'function') {
+            throw new TypeError(`Ezygrid: command "${command.id}" requires an execute() function.`);
+        }
+        const previous = this.commands.get(command.id);
         this.commands.set(command.id, command);
+        return () => {
+            if (this.commands.get(command.id) !== command)
+                return;
+            if (previous)
+                this.commands.set(command.id, previous);
+            else
+                this.commands.delete(command.id);
+        };
+    }
+    /** Remove a command. Returns false when no command has that id. */
+    unregister(id) {
+        return this.commands.delete(id);
+    }
+    has(id) {
+        return this.commands.has(id);
     }
     get(id) {
         return this.commands.get(id);
@@ -27,21 +54,22 @@ class CommandRegistry {
         command.execute(ctx);
         return true;
     }
-    /** Match a keyboard event against registered shortcuts ("Mod+C" style). */
+    /** Match a keyboard event against registered shortcuts ("Mod+Shift+K", "Alt+K" style). */
     matchShortcut(event) {
         const mod = event.ctrlKey || event.metaKey;
         for (const command of this.commands.values()) {
             if (!command.shortcut)
                 continue;
-            const parts = command.shortcut.split('+').map((p) => p.trim());
-            const needsMod = parts.some((p) => p.toLowerCase() === 'mod');
-            const needsShift = parts.some((p) => p.toLowerCase() === 'shift');
+            const parts = command.shortcut.split('+').map((p) => p.trim().toLowerCase());
             const key = parts[parts.length - 1];
-            if (needsMod !== mod)
+            const modifiers = parts.slice(0, -1);
+            if (modifiers.includes('mod') !== mod)
                 continue;
-            if (needsShift !== event.shiftKey)
+            if (modifiers.includes('shift') !== event.shiftKey)
                 continue;
-            if (key.toLowerCase() === event.key.toLowerCase())
+            if (modifiers.includes('alt') !== event.altKey)
+                continue;
+            if (key === event.key.toLowerCase())
                 return command;
         }
         return undefined;

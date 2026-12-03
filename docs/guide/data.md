@@ -5,8 +5,8 @@
 `SortService` performs a stable multi-column sort over **evaluated** values:
 
 ```ts
-import { SortService } from '@ezygrid/core';
-import { parseRange } from '@ezygrid/model';
+import { SortService } from '@bookklik/ezygrid';
+import { parseRange } from '@bookklik/ezygrid';
 
 const sorter = new SortService();
 sorter.sort(sheet, parseRange('A2:D50'), [
@@ -38,7 +38,7 @@ Filters live in `sheet.filters: Map<number, (value) => boolean>`.
 ## Search
 
 ```ts
-import { SearchService } from '@ezygrid/core';
+import { SearchService } from '@bookklik/ezygrid';
 
 const search = new SearchService();
 
@@ -51,7 +51,7 @@ const next = search.findNext(sheet, 'widget', { row: 0, column: 0 }, options);
 ## Replace
 
 ```ts
-import { replace, replaceAll } from '@ezygrid/core';
+import { replace, replaceAll } from '@bookklik/ezygrid';
 
 replace(sheet, 'Widget', 'Gadget', { row: 0, column: 0 }, options); // first match from a position
 const count = replaceAll(sheet, 'Widget', 'Gadget', options);        // number of replacements

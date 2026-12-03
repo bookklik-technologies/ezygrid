@@ -15,6 +15,8 @@ Framework-agnostic JavaScript/TypeScript spreadsheet and data-grid library by
 - Sparse document model with stable IDs, A1 utilities and a typed operation format
 - Rendering, selection, editing and history
 - Declarative (`data-ezg-editor`), programmatic and script-tag initialization
+- Extensible: plugins with dependencies and runtime `use()`, a command registry, custom formula functions, cell editors, validation and theming tokens
+- Zero runtime dependencies; ESM, CommonJS and UMD bundles with bundled TypeScript declarations
 - Local workspace integrations for Angular, React, Vue and a web component (the npm root package is framework-neutral)
 
 ## Documentation
@@ -34,6 +36,7 @@ Full guides and API reference: <https://bookklik-technologies.github.io/ezygrid/
 
 The UMD bundle mounts every `[data-ezg-editor]` host automatically and
 exposes the `Ezygrid` global for programmatic use — no bundler required.
+Pin a version (`@bookklik/ezygrid@0.1.7`) in production.
 
 ### npm / ESM
 
@@ -62,8 +65,41 @@ files relative to itself and enables declarative startup automatically.
 Type declarations are bundled with the package (`dist/index.d.ts`) — no
 additional `@types` install is needed.
 
+For declarative startup with a bundler, import `@bookklik/ezygrid/auto`.
+
 See [Getting started](docs/getting-started.md) for configuration, lifecycle,
 and dynamic hosts.
+
+## Extending
+
+```js
+import { Ezygrid, definePlugin, formulaRegistry } from '@bookklik/ezygrid';
+
+const audit = definePlugin({
+  name: 'acme.audit',
+  version: '1.0.0',
+  setup(ctx) {
+    const offFormula = formulaRegistry.register({ name: 'ACME.TAX', evaluate: ([n]) => Number(n) * 0.08 });
+    const offCommand = ctx.commands?.register({
+      id: 'acme.stamp',
+      title: 'Stamp date',
+      shortcut: 'Mod+Shift+D',
+      execute: ({ worksheet, selection }) => {
+        const { row, column } = selection.state.active;
+        worksheet.setValue(row, column, new Date().toISOString().slice(0, 10));
+      },
+    });
+    const offOps = ctx.workbook.onOperation((op) => console.debug(op.type));
+    return () => { offOps(); offCommand?.(); offFormula(); };
+  },
+});
+
+const editor = new Ezygrid({ target: '#editor', extensions: [audit] });
+// or later: const remove = editor.use(audit);
+```
+
+See the [plugin guide](docs/guide/plugins.md) for dependencies, lifecycle and every
+extension point.
 
 ## Examples
 
@@ -74,14 +110,18 @@ static server (e.g. WAMP: `http://localhost/ezygrid/examples/`).
 
 ```sh
 pnpm install
-pnpm test        # vitest across all packages
-pnpm build       # tsc project references build
+pnpm dev         # serve examples on http://localhost:5173 with rebuild + live reload
+pnpm build       # workspace packages + root dist bundles
 pnpm typecheck
+pnpm lint
+pnpm test        # vitest across all packages
+pnpm check:pack  # verify publishable tarballs
 ```
 
 ## Status
 
 v0.1.x — the public API is stabilizing; semver guarantees apply from 1.0.
+Release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

@@ -34,17 +34,42 @@ exports.FUNCTION_CATEGORIES = {
     PMT: 'Financial', FV: 'Financial', PV: 'Financial', NPV: 'Financial',
 };
 const metadata = new Map();
+/** Currently registered custom implementations, keyed by upper-case name. */
+const customs = new Map();
 for (const [name, category] of Object.entries(exports.FUNCTION_CATEGORIES)) {
     metadata.set(name, { name, category });
 }
+const FUNCTION_NAME = /^[A-Z_][A-Z0-9_.]*$/;
+/** Built-ins displaced by custom registrations, restored on unregister. */
+const shadowed = new Map();
 /**
  * Public formula registry (§14.7): custom function registration plus the
- * suggestion API used by the formula bar autocomplete.
+ * suggestion API used by the formula bar autocomplete. Registration is
+ * global to the page: every workbook evaluates against the same registry.
  */
 exports.formulaRegistry = {
+    /**
+     * Register a custom function (or override a built-in). Returns a function
+     * that unregisters it. Formulas already in a workbook pick the function up
+     * on their next recalculation.
+     */
     register(def) {
-        const name = def.name.toUpperCase();
+        if (!def || typeof def.name !== 'string') {
+            throw new TypeError('Ezygrid: a formula function requires a "name".');
+        }
+        const name = def.name.trim().toUpperCase();
+        if (!FUNCTION_NAME.test(name)) {
+            throw new TypeError(`Ezygrid: invalid formula function name "${def.name}". Use letters, digits, "_" and "."; start with a letter or "_".`);
+        }
+        if (typeof def.evaluate !== 'function') {
+            throw new TypeError(`Ezygrid: formula function "${name}" requires an evaluate() function.`);
+        }
+        const existing = functions_js_1.FUNCTIONS[name];
+        if (existing && !shadowed.has(name) && !customs.has(name)) {
+            shadowed.set(name, { impl: existing, meta: metadata.get(name) });
+        }
         functions_js_1.FUNCTIONS[name] = def.evaluate;
+        customs.set(name, def.evaluate);
         metadata.set(name, {
             name,
             category: def.category ?? 'Custom',
@@ -52,11 +77,35 @@ exports.formulaRegistry = {
             signature: def.signature,
             volatile: def.volatile,
         });
+        const evaluate = def.evaluate;
+        return () => {
+            if (customs.get(name) === evaluate)
+                exports.formulaRegistry.unregister(name);
+        };
     },
+    /**
+     * Remove a custom function. A built-in it overrode is restored; built-ins
+     * that were never overridden are removed.
+     */
     unregister(name) {
         const key = name.toUpperCase();
+        customs.delete(key);
+        const original = shadowed.get(key);
+        if (original) {
+            shadowed.delete(key);
+            functions_js_1.FUNCTIONS[key] = original.impl;
+            if (original.meta)
+                metadata.set(key, original.meta);
+            else
+                metadata.delete(key);
+            return;
+        }
         delete functions_js_1.FUNCTIONS[key];
         metadata.delete(key);
+    },
+    /** True when a function (built-in or custom) with this name is registered. */
+    has(name) {
+        return typeof functions_js_1.FUNCTIONS[name.toUpperCase()] === 'function';
     },
     get(name) {
         return metadata.get(name.toUpperCase());

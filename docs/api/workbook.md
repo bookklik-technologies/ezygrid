@@ -3,7 +3,7 @@
 `Workbook` owns sheets, the formula graph, history, defined names and plugins.
 
 ```ts
-import { Workbook, createGrid } from '@ezygrid/core';
+import { Workbook, createGrid } from '@bookklik/ezygrid';
 ```
 
 ## Constants

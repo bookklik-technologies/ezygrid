@@ -12,7 +12,7 @@ localStorage.setItem('my-grid', JSON.stringify(json));
 ## Load
 
 ```ts
-import { Workbook } from '@ezygrid/core';
+import { Workbook } from '@bookklik/ezygrid';
 
 const data = JSON.parse(localStorage.getItem('my-grid'));
 const workbook = Workbook.fromJSON(data);

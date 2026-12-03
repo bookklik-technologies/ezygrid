@@ -50,7 +50,7 @@ const off = renderer.selection.onChange((state) => {
 ## Edit lifecycle
 
 ```ts
-import { EditService } from '@ezygrid/core';
+import { EditService } from '@bookklik/ezygrid';
 
 const editing = new EditService({
   onEditStart(session) { /* session: { row, column, initial, mode } */ },

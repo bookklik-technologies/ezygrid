@@ -56,7 +56,7 @@ Supported masks: `#,##0`, `#,##0.00`, `0.00%`, `$#,##0.00`, `yyyy-mm-dd`, `dd/mm
 Rules are evaluated per cell and merged into a style patch, ordered by priority:
 
 ```ts
-import type { ConditionalFormatRule } from '@ezygrid/core';
+import type { ConditionalFormatRule } from '@bookklik/ezygrid';
 
 sheet.conditionalFormats.add({
   range: 'B2:B50',

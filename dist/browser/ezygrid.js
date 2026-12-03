@@ -124,7 +124,9 @@ exports.startBrowserLoader({
       "file": "modules/core/ezy-grid.js",
       "dependencies": {
         "./workbook.js": "core/workbook",
-        "./renderer.js": "core/renderer"
+        "./renderer.js": "core/renderer",
+        "@ezygrid/formula": "formula/index",
+        "./version.js": "core/version"
       }
     },
     "core/workbook": {
@@ -558,6 +560,10 @@ exports.startBrowserLoader({
     },
     "core/ui/cell-style": {
       "file": "modules/core/ui/cell-style.js",
+      "dependencies": {}
+    },
+    "core/version": {
+      "file": "modules/core/version.js",
       "dependencies": {}
     },
     "core/auto": {

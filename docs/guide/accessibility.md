@@ -25,7 +25,7 @@ The full [keyboard matrix](/guide/selection) is mouse-free: navigation, selectio
 `highContrastThemeTokens` provides a high-contrast palette:
 
 ```ts
-import { buildThemeCss, highContrastThemeTokens } from '@ezygrid/core';
+import { buildThemeCss, highContrastThemeTokens } from '@bookklik/ezygrid';
 const css = buildThemeCss(highContrastThemeTokens);
 ```
 

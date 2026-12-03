@@ -63,9 +63,10 @@ async function bundle(outfile, entry, extra = {}) {
 
 mkdirSync(dist, { recursive: true });
 
-// ESM + CJS from the plain library entry (no auto-init side effects).
-await bundle(path.join(dist, 'ezygrid.esm.js'), src('index.ts'), { format: 'esm' });
-await bundle(path.join(dist, 'ezygrid.cjs'), src('index.ts'), { format: 'cjs' });
+// ESM + CJS from the published entry (core API plus formula/CSV/XLSX/A1
+// helpers; no auto-init side effects).
+await bundle(path.join(dist, 'ezygrid.esm.js'), src('bundle.ts'), { format: 'esm' });
+await bundle(path.join(dist, 'ezygrid.cjs'), src('bundle.ts'), { format: 'cjs' });
 
 // IIFE for <script> tags: auto-mounts [data-ezg-editor] hosts like the
 // browser loader does. The entry exports the Ezygrid class as its default,
@@ -77,12 +78,33 @@ await bundle(path.join(dist, 'ezygrid.umd.js'), path.join(root, 'scripts/umd-ent
   footer: { js: 'Ezygrid = Ezygrid.default;' },
 });
 
+// Opt-in declarative entry (`@bookklik/ezygrid/auto`): a thin wrapper over
+// the main bundle, so importing both keeps a single instance registry.
+const autoBody = (exportLine) => `${exportLine}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => Ezygrid.initAll(), { once: true });
+  } else {
+    Ezygrid.initAll();
+  }
+}
+`;
+writeFileSync(
+  path.join(dist, 'auto.js'),
+  autoBody(["import { Ezygrid } from './ezygrid.esm.js';", 'export { Ezygrid };'].join('\n')),
+);
+writeFileSync(
+  path.join(dist, 'auto.cjs'),
+  autoBody(["'use strict';", "const { Ezygrid } = require('./ezygrid.cjs');", 'exports.Ezygrid = Ezygrid;'].join('\n')),
+);
+writeFileSync(path.join(dist, 'auto.d.ts'), "export { Ezygrid } from './index.js';\n");
+
 // Self-contained declarations: @ezygrid/* is not published on npm, so the
 // workspace package types must be inlined into one file.
 const [mainTypes, browserTypes] = generateDtsBundle(
   [
     {
-      filePath: src('index.ts'),
+      filePath: src('bundle.ts'),
       libraries: { inlinedLibraries: ['@ezygrid/model', '@ezygrid/formula', '@ezygrid/csv'] },
       output: { noBanner: true },
     },

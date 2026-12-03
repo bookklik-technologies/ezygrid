@@ -71,6 +71,19 @@ for (const name of readdirSync(packagesDir)) {
 }
 checkPackage('.', '.', 'package.json');
 
+// The runtime version constant must match the published package version.
+{
+  const rootVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
+  const source = readFileSync('packages/core/src/version.ts', 'utf8');
+  const match = /VERSION = '([^']+)'/.exec(source);
+  if (match?.[1] !== rootVersion) {
+    failures++;
+    console.error(`packages/core/src/version.ts declares ${match?.[1] ?? '(none)'} but package.json is ${rootVersion}.`);
+  } else {
+    console.log(`version constant: ok (${rootVersion})`);
+  }
+}
+
 if (failures > 0) {
   console.error(`\n${failures} package(s) would publish a broken tarball.`);
   process.exit(1);

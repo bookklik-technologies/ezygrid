@@ -9,10 +9,10 @@ const csv = sheet.toCsv({ escapeFormulas: true });       // export
 await sheet.fromCsv(text, { delimiter: ',' });            // import
 ```
 
-### The `@ezygrid/csv` package
+### Standalone CSV helpers {#the-ezygrid-csv-package}
 
 ```ts
-import { parseCsv, stringifyCsv, detectDelimiter } from '@ezygrid/csv';
+import { parseCsv, stringifyCsv, detectDelimiter } from '@bookklik/ezygrid';
 
 const text = await file.text();
 const { headers, rows } = parseCsv(text, {
@@ -45,10 +45,10 @@ URL.revokeObjectURL(url);
 
 ## XLSX
 
-`@ezygrid/xlsx` reads and writes OOXML workbooks with zero external dependencies (zip via `createZip`/`readZip`, inflate via `DecompressionStream`):
+`workbookToXlsx` and `workbookFromXlsx` read and write OOXML workbooks with zero external dependencies (zip via `createZip`/`readZip`, inflate via `DecompressionStream`):
 
 ```ts
-import { workbookToXlsx, workbookFromXlsx } from '@ezygrid/xlsx';
+import { workbookToXlsx, workbookFromXlsx } from '@bookklik/ezygrid';
 
 const bytes: Uint8Array = workbookToXlsx(editor.workbook); // synchronous export
 await workbookFromXlsx(bytes);                             // async import → Workbook

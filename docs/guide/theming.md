@@ -7,9 +7,9 @@ Theme packages and `buildThemeCss` also target `.ezygrid-suite` so the ribbon, p
 ## Theme packages
 
 ```ts
-import '@ezygrid/theme-default/index.css'; // light
+import '@bookklik/ezygrid/themes/default.css'; // light
 // or
-import '@ezygrid/theme-dark/index.css';    // dark (pair with color-scheme: dark)
+import '@bookklik/ezygrid/themes/dark.css';    // dark (pair with color-scheme: dark)
 ```
 
 ## Tokens
@@ -30,7 +30,7 @@ import '@ezygrid/theme-dark/index.css';    // dark (pair with color-scheme: dark
 ## Programmatic themes
 
 ```ts
-import { buildThemeCss, darkThemeTokens, highContrastThemeTokens, defaultThemeTokens } from '@ezygrid/core';
+import { buildThemeCss, darkThemeTokens, highContrastThemeTokens, defaultThemeTokens } from '@bookklik/ezygrid';
 
 const css = buildThemeCss({ ...darkThemeTokens, selection: '#00ff99' });
 // ".ezygrid { --ezygrid-bg: ...; ... }" — inject into a <style> tag or design tokens layer

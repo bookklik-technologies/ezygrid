@@ -7,7 +7,7 @@ The [full editor](/guide/editor) is enabled by default, including its styles and
 ## Constructor
 
 ```ts
-import { Ezygrid } from '@ezygrid/core';
+import { Ezygrid } from '@bookklik/ezygrid';
 
 interface EzygridOptions extends WorkbookOptions {
   target: string | HTMLElement;   // selector or element; host must have CSS height
@@ -28,11 +28,18 @@ const editor = new Ezygrid({
 | `target` | `HTMLElement` (readonly) | Host element |
 | `workbook` | `Workbook` (readonly) | The model — see [Workbook](/api/workbook) |
 | `renderer` | `GridRenderer` (readonly) | The UI — see [GridRenderer](/api/renderer) |
+| `plugins` | `string[]` (getter) | Registered plugin names, in setup order |
+| `use(plugin)` | `() => void` | Register a [plugin](/guide/plugins) after mount; it is set up immediately. Returns a function that removes it. |
+| `removePlugin(name)` | `boolean` | Dispose and unregister a plugin; `false` when it is not registered |
+| `isDestroyed` | `boolean` (getter) | `true` once `destroy()` has run |
 | `destroy()` | `void` | Remove the grid UI and dispose plugins. Idempotent. |
 
 ## Static members
 
 ```ts
+Ezygrid.version: string;               // library version, e.g. "0.1.7"
+Ezygrid.formulas: typeof formulaRegistry; // custom formula functions (also on the script-tag global)
+
 Ezygrid.getInstance(target: string | HTMLElement): Ezygrid | undefined;
 
 Ezygrid.initAll(
@@ -47,7 +54,7 @@ Ezygrid.initAll(
 ## Declarative entry
 
 ```ts
-import '@ezygrid/core/auto';
+import '@bookklik/ezygrid/auto';
 ```
 
 Scans once at `DOMContentLoaded` (or immediately if ready). Safe for SSR.
@@ -55,7 +62,7 @@ Scans once at `DOMContentLoaded` (or immediately if ready). Safe for SSR.
 ## Lower-level alternative
 
 ```ts
-import { createGrid } from '@ezygrid/core';
+import { createGrid } from '@bookklik/ezygrid';
 
 function createGrid(
   element?: HTMLElement,

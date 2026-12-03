@@ -3,7 +3,7 @@
 The headless model lives in `Workbook` and `Worksheet`. You rarely construct them directly — `new Ezygrid({...})` creates one for you, or use [`createGrid`](/api/ezygrid) for a workbook without UI:
 
 ```ts
-import { createGrid } from '@ezygrid/core';
+import { createGrid } from '@bookklik/ezygrid';
 
 const workbook = createGrid(undefined, {
   worksheets: [{ name: 'Sheet1', rows: 500, columns: 20, data: [[1, 2, 3]] }],

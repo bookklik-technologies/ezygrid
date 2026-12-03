@@ -68,7 +68,7 @@ Circular references are detected during evaluation and surface as `#CIRCULAR!`.
 Register functions through the global registry:
 
 ```ts
-import { formulaRegistry } from '@ezygrid/formula';
+import { formulaRegistry } from '@bookklik/ezygrid';
 
 formulaRegistry.register({
   name: 'CELSIUS',
@@ -81,7 +81,11 @@ formulaRegistry.register({
 
 - `formulaRegistry.suggest(prefix, limit)` powers the in-editor autocomplete (press **Tab** to accept the top suggestion).
 - `formulaRegistry.all()` lists registered metadata (`name`, `category`, `description`, `signature`, `volatile`).
-- Registry functions override built-ins with the same name; use `unregister(name)` to restore.
+- `register()` returns a function that unregisters the definition — return it from a [plugin](/guide/plugins) `setup()` to clean up automatically.
+- Names are case-insensitive and may contain letters, digits, `_` and `.` (`ACME.TAX`); invalid names throw.
+- Registry functions override built-ins with the same name; unregistering restores the original built-in.
+- The registry is page-wide: every workbook shares it. Script-tag users reach it as `Ezygrid.formulas`.
+- `formulaRegistry.has(name)` reports whether a built-in or custom function exists.
 
 ## Dependency graph
 

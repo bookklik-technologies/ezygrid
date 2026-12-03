@@ -4,6 +4,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Ezygrid = void 0;
 const workbook_js_1 = require("./workbook.js");
 const renderer_js_1 = require("./renderer.js");
+const formula_1 = require("@ezygrid/formula");
+const version_js_1 = require("./version.js");
 const instances = new WeakMap();
 const initializing = new WeakSet();
 const marker = '[data-ezg-editor]';
@@ -37,6 +39,13 @@ function resolveTarget(target) {
 }
 /** A mounted spreadsheet, owning one workbook and its renderer. */
 class Ezygrid {
+    /** Library version. */
+    static version = version_js_1.VERSION;
+    /**
+     * Page-wide formula function registry, also reachable from the script-tag
+     * global: `Ezygrid.formulas.register({ name: 'DOUBLE', evaluate: ([n]) => Number(n) * 2 })`.
+     */
+    static formulas = formula_1.formulaRegistry;
     target;
     workbook;
     renderer;
@@ -79,6 +88,32 @@ class Ezygrid {
                     mode: target.getAttribute('data-ezg-mode') === 'grid' ? 'grid' : 'editor',
                 } });
         });
+    }
+    /** Names of the plugins registered on this editor, in setup order. */
+    get plugins() {
+        return this.workbook.pluginManager.names;
+    }
+    /**
+     * Register a plugin after mount. It is set up immediately; the returned
+     * function disposes and unregisters it. Throws if a plugin with the same
+     * name is registered or a declared dependency is missing.
+     */
+    use(plugin) {
+        this.assertLive();
+        return this.workbook.pluginManager.use(plugin);
+    }
+    /** Dispose and unregister a plugin by name. Returns false when it is not registered. */
+    removePlugin(name) {
+        this.assertLive();
+        return this.workbook.pluginManager.remove(name);
+    }
+    /** True once {@link destroy} has run. */
+    get isDestroyed() {
+        return this.destroyed;
+    }
+    assertLive() {
+        if (this.destroyed)
+            throw new Error('Ezygrid: this editor has been destroyed.');
     }
     /** Dispose before removing an ordinary div from the page. Safe to call twice. */
     destroy() {

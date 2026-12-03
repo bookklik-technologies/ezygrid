@@ -11,8 +11,8 @@ export const nav: DefaultTheme.NavItem[] = [
     items: [
       { text: 'Development skills', link: '/guide/development-skills' },
       {
-        text: 'Changelog (GitHub)',
-        link: 'https://github.com/bookklik-technologies/ezygrid/releases',
+        text: 'Changelog',
+        link: 'https://github.com/bookklik-technologies/ezygrid/blob/main/CHANGELOG.md',
       },
     ],
   },

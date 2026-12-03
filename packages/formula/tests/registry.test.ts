@@ -54,3 +54,44 @@ describe('Calculation worker (§14.4)', () => {
   });
 });
 
+
+describe('Formula registry hardening', () => {
+  it('returns a disposer that unregisters the definition', () => {
+    const dispose = formulaRegistry.register({ name: 'triple', evaluate: (args) => Number(args[0] ?? 0) * 3 });
+    expect(formulaRegistry.has('TRIPLE')).toBe(true);
+    expect(evaluateStandalone('TRIPLE(2)', {})).toBe(6);
+    dispose();
+    expect(formulaRegistry.has('TRIPLE')).toBe(false);
+  });
+
+  it('restores a built-in after an override is unregistered', () => {
+    const dispose = formulaRegistry.register({ name: 'SUM', evaluate: () => -1 });
+    expect(evaluateStandalone('SUM(1,2)', {})).toBe(-1);
+    dispose();
+    expect(evaluateStandalone('SUM(1,2)', {})).toBe(3);
+    expect(formulaRegistry.get('SUM')?.category).toBe('Math');
+  });
+
+  it('keeps the original built-in across repeated overrides', () => {
+    formulaRegistry.register({ name: 'ABS', evaluate: () => 1 });
+    formulaRegistry.register({ name: 'ABS', evaluate: () => 2 });
+    formulaRegistry.unregister('ABS');
+    expect(evaluateStandalone('ABS(-5)', {})).toBe(5);
+  });
+
+  it('ignores a stale disposer after re-registration', () => {
+    const first = formulaRegistry.register({ name: 'STALE', evaluate: () => 1 });
+    formulaRegistry.register({ name: 'STALE', evaluate: () => 2 });
+    first();
+    expect(evaluateStandalone('STALE()', {})).toBe(2);
+    formulaRegistry.unregister('STALE');
+  });
+
+  it('rejects invalid names and missing implementations', () => {
+    expect(() => formulaRegistry.register({ name: '1BAD', evaluate: () => 0 })).toThrow(/invalid formula function name/);
+    expect(() => formulaRegistry.register({ name: 'A B', evaluate: () => 0 })).toThrow(/invalid formula function name/);
+    expect(() => formulaRegistry.register({ name: 'NOIMPL' } as never)).toThrow(/evaluate/);
+    expect(formulaRegistry.has('ACME.TAX')).toBe(false);
+    formulaRegistry.register({ name: 'acme.tax', evaluate: () => 0 })();
+  });
+});

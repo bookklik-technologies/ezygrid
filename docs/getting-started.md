@@ -5,14 +5,18 @@ Ezygrid is a framework-agnostic spreadsheet engine and UI. This page walks throu
 All integrations open the [full editor](/guide/editor) by default. Its styles load automatically; use `renderer: { mode: 'grid' }` for a compact embed.
 
 ::: tip Status
-Ezygrid is in early development (v0.1.1). APIs are stabilizing and packages are currently distributed from source within the repository.
+Ezygrid is published on npm as `@bookklik/ezygrid` (v0.1.x). The public API is stabilizing; semver guarantees apply from 1.0. See the [changelog](https://github.com/bookklik-technologies/ezygrid/blob/main/CHANGELOG.md) for release notes.
 :::
+
+```bash
+npm install @bookklik/ezygrid
+```
 
 ## Vanilla JS/TS
 
 ```ts
-import { Ezygrid } from '@ezygrid/core';
-import '@ezygrid/theme-default/index.css';
+import { Ezygrid } from '@bookklik/ezygrid';
+import '@bookklik/ezygrid/themes/default.css';
 
 // Run after <div id="editor" style="height: 460px"></div> exists.
 const editor = new Ezygrid({
@@ -52,16 +56,16 @@ Key things to know:
 ```
 
 ```js
-import '@ezygrid/core/auto';
+import '@bookklik/ezygrid/auto';
 ```
 
 The auto entry point scans once at `DOMContentLoaded`, or immediately if the DOM is already ready. Each marker creates a default empty spreadsheet. Configuration belongs in JavaScript; attribute values and JSON options are not interpreted.
 
-Both package entry points are safe to import on the server; mounting requires a DOM.
+Both package entry points are safe to import on the server; mounting requires a DOM. Without a bundler, the UMD script (`dist/ezygrid.umd.js`, e.g. from unpkg) mounts marked hosts automatically too.
 
 ## Standalone browser script
 
-The browser distribution contains a small loader and separate JavaScript dependency files. Copy the **entire** `packages/core/dist/browser/` directory to your static assets directory, preserving its layout. For example, copy its contents to `/ezygrid/`:
+The browser distribution contains a small loader and separate JavaScript dependency files. Copy the **entire** `dist/browser/` directory of the npm package to your static assets directory, preserving its layout. For example, copy its contents to `/ezygrid/`:
 
 ```html
 <div data-ezg-editor style="height: 460px"></div>
@@ -76,7 +80,7 @@ The browser distribution contains a small loader and separate JavaScript depende
 
 The ordinary script tag exposes `window.Ezygrid` immediately and loads dependencies relative to its own URL. `Ezygrid.ready` resolves with the constructor after the files and DOM are ready and declarative startup has completed. Always wait for it before construction, lookup, or scanning. Construction before readiness throws a descriptive error. Failed file requests or module initialization reject the promise; handle the rejection to show an error in your application. Repeated loader tags reuse the same constructor and readiness promise, without loading the library twice.
 
-There is no consumer bundling step, import map, runtime package manager, or CDN dependency. Repository contributors generate the distribution with `pnpm build`. The loader is exported as `@ezygrid/core/browser`, with typings for the browser global and its readiness promise. For TypeScript script consumers, include `@ezygrid/core/browser` in `compilerOptions.types`. Normal package imports keep their synchronous API and do not require `ready`.
+There is no consumer bundling step, import map, runtime package manager, or CDN dependency. Repository contributors generate the distribution with `pnpm build`. The loader is exported as `@bookklik/ezygrid/browser`, with typings for the browser global and its readiness promise. For TypeScript script consumers, include `@bookklik/ezygrid/browser` in `compilerOptions.types`. Normal package imports keep their synchronous API and do not require `ready`.
 
 Use either the script loader or package imports on a page to keep one instance registry.
 
@@ -85,7 +89,7 @@ See [Standalone browser script](/integrations/browser) for details.
 ## Instance lookup and cleanup
 
 ```js
-import { Ezygrid } from '@ezygrid/core';
+import { Ezygrid } from '@bookklik/ezygrid';
 
 // Call after automatic startup, or explicitly scan now.
 const editors = Ezygrid.initAll();
@@ -116,6 +120,10 @@ See [Fill & series](/guide/fill) for the full semantics.
 ## Framework wrappers
 
 The lower-level `createGrid` (workbook only), `GridRenderer`, framework wrappers, and `<ezy-grid>` custom element remain available. Quick snippets below; each has a dedicated page.
+
+::: warning Workspace packages
+The framework wrappers (`@ezygrid/react`, `@ezygrid/vue`, `@ezygrid/angular`, `@ezygrid/web-component`) are local workspace packages and are not on public npm yet. Link them from a built checkout as described in each integration guide, or wrap `new Ezygrid()` yourself — it only needs a host element and a `destroy()` call on unmount.
+:::
 
 ### React
 
@@ -173,9 +181,9 @@ Requires `@angular/core >= 17` (standalone components).
 ## Themes
 
 ```ts
-import { buildThemeCss, darkThemeTokens } from '@ezygrid/core';
+import { buildThemeCss, darkThemeTokens } from '@bookklik/ezygrid';
 // generate a CSS custom-properties block from tokens:
 const css = buildThemeCss({ ...darkThemeTokens, selection: '#00ff99' });
 ```
 
-Ships `@ezygrid/theme-default` and `@ezygrid/theme-dark`; see [Theming](/guide/theming) for every variable.
+Ships `@bookklik/ezygrid/themes/default.css` and `@bookklik/ezygrid/themes/dark.css`; see [Theming](/guide/theming) for every variable.
